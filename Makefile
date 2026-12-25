@@ -156,6 +156,11 @@ lidetool/lidetool:
 	@${MAKE} -C lidetool
 	@printf "Done.\n"
 
+$(BUILDDIR)/lsata-boot-$(VERSION).adf: $(BUILDDIR)/lsata.device
+	@printf "${WHITE}#### Building $@ ####${NC}\n"
+	@${MAKE} BUILDDIR=$(BUILDDIR) DEVICE=lsata.device ADF=lsata-boot.adf LABEL=lsata -C aide-boot
+	@mv aide-boot/lsata-boot.adf $@
+
 $(BUILDDIR)/AIDE-boot-$(VERSION).adf: $(BUILDDIR)/AIDE-$(PROJECT)
 	@printf "${WHITE}#### Building $@ ####${NC}\n"
 	@${MAKE} BUILDDIR=$(BUILDDIR) -C aide-boot
