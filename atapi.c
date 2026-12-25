@@ -22,6 +22,9 @@
 #include "blockcopy.h"
 #include "lide_alib.h"
 
+#ifndef AHCI
+// Task file transport. An AHCI build brings its own (ahci.c)
+
 /**
  * atapi_status_reg_delay
  *
@@ -213,6 +216,7 @@ bool atapi_identify(struct IDEUnit *unit, UWORD *buffer) {
 
     return true;
 }
+#endif
 
 /** atapi_init_unit
  *
@@ -355,6 +359,7 @@ done:
     return ret;
 }
 
+#ifndef AHCI
 // -fno-unroll-loops: amiga-gcc's -O3 defaults to -funroll-loops, which bloats
 // the PIO transfer/poll loops below and hurts perf
 #pragma GCC push_options
@@ -581,6 +586,7 @@ end:
     return ret;
 }
 #pragma GCC pop_options
+#endif
 
 /**
  * atapi_test_unit_ready

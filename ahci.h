@@ -40,6 +40,8 @@ struct Library;
 #define AHCI_PxCI   0x38
 
 #define AHCI_PxCMD_ST  (1UL<<0)
+#define AHCI_PxCMD_SUD (1UL<<1)
+#define AHCI_PxCMD_POD (1UL<<2)
 #define AHCI_PxCMD_FRE (1UL<<4)
 #define AHCI_PxCMD_FR  (1UL<<14)
 #define AHCI_PxCMD_CR  (1UL<<15)
@@ -48,10 +50,25 @@ struct Library;
 #define AHCI_SIG_ATA   0x00000101UL
 #define AHCI_SIG_ATAPI 0xEB140101UL
 
+// Command header flags
+#define AHCI_HDR_FIS_LEN 5               // Register FIS, in longwords
+#define AHCI_HDR_ATAPI   (1UL<<5)
+#define AHCI_HDR_WRITE   (1UL<<6)
+#define AHCI_HDR_PRD_SHIFT 16            // Number of PRD entries
+#define AHCI_CTB_ACMD    0x40            // ATAPI command in the command table
+#define AHCI_CTB_PRDT    0x80
+#define AHCI_RFIS_D2H    0x40            // Register FIS in the received FIS area
+#define AHCI_PRD_COUNT   8               // Entries that fit into the command table
+#define AHCI_PRD_MAX     0x400000UL      // Bytes one entry can describe
+#define AHCI_XFER_MAX    (AHCI_PRD_COUNT * AHCI_PRD_MAX)
+
+#define ATAPI_FEATURE_DMA    (1<<0)
+#define ATAPI_FEATURE_DMADIR (1<<2)      // Set = device to host
+
 // Memory handed to the controller, per port
 #define AHCI_CLB_SIZE    0x400   // Command list, 1K aligned
 #define AHCI_FIS_SIZE    0x100   // Received FIS area, 256 byte aligned
-#define AHCI_CTB_SIZE    0x100   // Command table: FIS, ATAPI command, one PRD entry
+#define AHCI_CTB_SIZE    0x100   // Command table: FIS, ATAPI command, eight PRD entries
 #define AHCI_PORT_MEM    (AHCI_CLB_SIZE + AHCI_FIS_SIZE + AHCI_CTB_SIZE)
 #define AHCI_BOUNCE_SECTORS 64
 #define AHCI_BOUNCE_SIZE (AHCI_BOUNCE_SECTORS * 512)
@@ -83,6 +100,9 @@ struct AHCIPort {
     UBYTE *fis;
     UBYTE *ctb;
     UBYTE *bounce;                           // For buffers the controller cannot reach
+    ULONG  taskFile;                         // PxTFD after the last failed command
+    bool   packetDma;                        // ATAPI device takes its data by DMA
+    bool   packetDmaDir;                     // ... and wants the direction in the features register
 };
 
 bool ahci_bus_find(struct ExecBase *SysBase, struct Library *ExpansionBase, struct AHCIController *hba);
