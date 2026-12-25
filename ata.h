@@ -24,6 +24,15 @@
 #define IDE_CSMASK 0x0000
 #define NEXT_REG   0x4
 
+#elif defined(AHCI)
+
+// No task file registers; the port is found through the controller
+#define BOARD_BASE 0
+#define CHANNEL_0  0x0000
+#define CHANNEL_1  0x0000
+#define IDE_CSMASK 0x0000
+#define NEXT_REG   0x4
+
 #elif defined(SIMPLE_IDE)
 
 #define BOARD_BASE 0xEF0000

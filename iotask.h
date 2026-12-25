@@ -2,7 +2,11 @@
 /* This file is part of lide.device
  * Copyright (C) 2023 Matthew Harlum <matt@harlum.net>
  */
+#ifdef AHCI
+#define ATA_TASK_NAME    "lsata port task"
+#else
 #define ATA_TASK_NAME    "lide ata task"
+#endif
 #define TASK_PRIORITY 11
 #define TASK_STACK_SIZE 8192
 

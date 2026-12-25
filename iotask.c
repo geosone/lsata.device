@@ -274,13 +274,18 @@ static BYTE init_units(struct IOTask *itask) {
     // Give the drives some time to get ready
     sleep_us(itask->tr,250000);
 
-    for (BYTE i=0; i < 2; i++) {
+    for (BYTE i=0; i < UNITS_PER_CHANNEL; i++) {
         struct IDEUnit *unit = AllocMem(sizeof(struct IDEUnit),MEMF_ANY|MEMF_CLEAR);
 
         if (unit != NULL) {
             // Setup each unit structure
             unit->itask                   = itask;
+#ifdef AHCI
+            // Unit number = port number on the controller
+            unit->unitNum                 = ((itask->boardNum * AHCI_MAX_PORTS) + ahci_port_number(itask->ahci.hba,itask->channel));
+#else
             unit->unitNum                 = ((itask->boardNum * 4) + (itask->channel << 1) + i);
+#endif
             unit->SysBase                 = SysBase;
             unit->flags.primary           = ((i%2) == 1) ? false : true;
             unit->openCount               = 0;
@@ -340,6 +345,9 @@ static void cleanup(struct IOTask *itask) {
     struct ExecBase *SysBase = itask->SysBase;
 #ifdef TF_IDE
     tf_restore_timing(&itask->tf);
+#endif
+#ifdef AHCI
+    ahci_port_free(itask);
 #endif
     if (itask->iomp)
         L_DeletePort(itask->iomp);

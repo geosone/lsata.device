@@ -419,6 +419,12 @@ struct Library * init_device(struct ExecBase *SysBase asm("a6"), BPTR seg_list a
             return NULL;
         }
 #endif
+#ifdef AHCI
+        if (!ahci_bus_find(SysBase,ExpansionBase,&dev->ahci) || !ahci_hba_init(&dev->ahci)) {
+            Cleanup(dev);
+            return NULL;
+        }
+#endif
         if ((cd = CreateFakeConfigDev(SysBase,ExpansionBase)) == NULL) {
             Info("Failed to create fake configdev\n");
             Cleanup(dev);
@@ -434,16 +440,21 @@ struct Library * init_device(struct ExecBase *SysBase asm("a6"), BPTR seg_list a
         }
         APTR BOARD_BASE = realcd->cd_BoardAddr;
 #endif
-#ifdef TF_IDE
+#if defined(TF_IDE)
         cd->cd_BoardAddr = (APTR)tf.ide;
         cd->cd_BoardSize = 0xc000;
+#elif defined(AHCI)
+        cd->cd_BoardAddr = (APTR)dev->ahci.regs;
+        cd->cd_BoardSize = 0x2000;
 #else
         cd->cd_BoardAddr = (APTR)BOARD_BASE;
         cd->cd_BoardSize = 0x1000;
 #endif
         numBoards = 1;
 #endif
-#ifndef ATA_CHANNELS
+#if defined(AHCI)
+        UBYTE channels = dev->ahci.numPorts;
+#elif !defined(ATA_CHANNELS)
         UBYTE channels = detectChannels(cd);
 #else
         UBYTE channels = ATA_CHANNELS;
@@ -469,6 +480,10 @@ struct Library * init_device(struct ExecBase *SysBase asm("a6"), BPTR seg_list a
             itask->hasRemovables = false;
 #ifdef TF_IDE
             itask->tf           = tf;
+#endif
+#ifdef AHCI
+            itask->ahci.hba     = &dev->ahci;
+            itask->ahci.index   = c;
 #endif
 
             SetSignal(0,SIGF_SINGLE);

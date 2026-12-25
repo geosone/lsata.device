@@ -48,6 +48,7 @@ all:	$(BUILDDIR)/$(PROJECT) \
 		$(ROM) \
 		$(BUILDDIR)/AIDE-$(PROJECT) \
 		$(BUILDDIR)/TF-$(PROJECT) \
+		$(BUILDDIR)/lsata.device \
 		$(BUILDDIR)/amigapci-$(PROJECT) \
 		$(BUILDDIR)/amigapci-lide.rom \
 		$(BUILDDIR)/lide-N2630-high.rom \
@@ -91,6 +92,13 @@ CFLAGS+= -DAMIGAPCI=1
 ASMOBJ+= $(OBJDIR)/bootblock.o
 endif
 
+ifdef AHCI
+SRCS := $(filter-out ata.c,$(SRCS)) ahci.c ahci_td1200.c
+OBJ = $(addprefix $(OBJDIR)/,$(notdir $(SRCS:%c=%o)))
+CFLAGS+= -DAHCI=1
+ASMOBJ+= $(OBJDIR)/bootblock.o
+endif
+
 build: $(OBJ) | $(ASMOBJ)
 	@mkdir -p $(BUILDDIR)
 	@printf "${BGREEN}Linking $(TARGET)${NC}\n"
@@ -107,6 +115,10 @@ $(BUILDDIR)/amigapci-lide.device: $(SRCS)
 $(BUILDDIR)/AIDE-lide.device: $(SRCS)
 	@printf "${WHITE}#### Building $@ ####${NC}\n"
 	@${MAKE} TARGET=AIDE-lide.device SIMPLE_IDE=1 build
+
+$(BUILDDIR)/lsata.device: $(SRCS) ahci.c ahci_td1200.c
+	@printf "${WHITE}#### Building $@ ####${NC}\n"
+	@${MAKE} TARGET=lsata.device AHCI=1 build
 
 $(BUILDDIR)/TF-lide.device: $(SRCS) tfide.c
 	@printf "${WHITE}#### Building $@ ####${NC}\n"

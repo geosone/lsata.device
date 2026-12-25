@@ -32,6 +32,16 @@
 #define ATA_CHANNELS  1
 #endif
 
+#ifdef AHCI
+#include "ahci.h"
+#define NO_AUTOCONFIG 1
+#define UNITS_PER_CHANNEL 1 // One device per port
+#endif
+
+#ifndef UNITS_PER_CHANNEL
+#define UNITS_PER_CHANNEL 2
+#endif
+
 #ifdef NO_AUTOCONFIG
 #define FAKE_CONFIGDEV 1
 #endif
@@ -120,6 +130,9 @@ struct DeviceBase {
     struct MinList         units;
     struct SignalSemaphore ulSem;
     struct MinList         ideTasks;
+#ifdef AHCI
+    struct AHCIController  ahci;
+#endif
 };
 
 struct IOTask {
@@ -145,6 +158,9 @@ struct IOTask {
 #ifdef TF_IDE
     struct TFController tf;
 #endif
+#ifdef AHCI
+    struct AHCIPort    ahci;
+#endif
 };
 
 struct LoadFSCtx {
@@ -157,13 +173,21 @@ struct LoadFSCtx {
                           if invoked from a macro, macro arguments are expanded). */
 #define XSTR(s) STR(s) /* Turn s into a string literal after macro-expanding it. */
 
-#ifndef LIDE_IS_SCSI
+#if defined(AHCI)
+#define DEVICE_NAME "lsata.device"
+#elif !defined(LIDE_IS_SCSI)
 #define DEVICE_NAME "lide.device"
 #else
 #define DEVICE_NAME "scsi.device"
 #endif
 
-#define DEVICE_ID_STRING "lide " XSTR(DEVICE_VERSION) "." XSTR(DEVICE_REVISION) " (" XSTR(BUILD_DATE) ") " XSTR(GIT_REF)
+#ifdef AHCI
+#define DEVICE_ID_PREFIX "lsata "
+#else
+#define DEVICE_ID_PREFIX "lide "
+#endif
+
+#define DEVICE_ID_STRING DEVICE_ID_PREFIX XSTR(DEVICE_VERSION) "." XSTR(DEVICE_REVISION) " (" XSTR(BUILD_DATE) ") " XSTR(GIT_REF)
 
 // The build process will define the version/revision based on the latest git tag
 #ifndef DEVICE_VERSION
