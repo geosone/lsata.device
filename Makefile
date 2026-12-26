@@ -93,7 +93,7 @@ ASMOBJ+= $(OBJDIR)/bootblock.o
 endif
 
 ifdef AHCI
-SRCS := $(filter-out ata.c,$(SRCS)) ahci.c ahci_td1200.c
+SRCS := $(filter-out ata.c,$(SRCS)) ahci.c ahci_sup1200.c
 OBJ = $(addprefix $(OBJDIR)/,$(notdir $(SRCS:%c=%o)))
 CFLAGS+= -DAHCI=1
 ASMOBJ+= $(OBJDIR)/bootblock.o
@@ -116,7 +116,7 @@ $(BUILDDIR)/AIDE-lide.device: $(SRCS)
 	@printf "${WHITE}#### Building $@ ####${NC}\n"
 	@${MAKE} TARGET=AIDE-lide.device SIMPLE_IDE=1 build
 
-$(BUILDDIR)/lsata.device: $(SRCS) ahci.c ahci_td1200.c
+$(BUILDDIR)/lsata.device: $(SRCS) ahci.c ahci_sup1200.c
 	@printf "${WHITE}#### Building $@ ####${NC}\n"
 	@${MAKE} TARGET=lsata.device AHCI=1 build
 

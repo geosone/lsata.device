@@ -38,7 +38,7 @@
 #define CARD_MEM_START   0x40000000UL
 #define CARD_MEM_END     0x80000000UL
 
-static bool td1200_dma_ok(APTR addr, ULONG len) {
+static bool sup1200_dma_ok(APTR addr, ULONG len) {
     ULONG a = (ULONG)addr;
     return (a >= CARD_MEM_START && a < CARD_MEM_END && len <= (CARD_MEM_END - a));
 }
@@ -84,7 +84,7 @@ bool ahci_bus_find(struct ExecBase *SysBase, struct Library *ExpansionBase, stru
 
                 hba->regs   = (volatile UBYTE *)abar;
                 hba->le     = (bridge & BRIDGE_NOSWAP) != 0;
-                hba->dma_ok = td1200_dma_ok;
+                hba->dma_ok = sup1200_dma_ok;
                 Info("AHCI: controller in slot %ld function %ld at %08lx\n",(ULONG)slot,(ULONG)func,abar);
                 return true;
             }
