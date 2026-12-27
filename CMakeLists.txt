@@ -6,8 +6,10 @@
 #   M68K_BIN     directory with m68k-amigaos-gcc, -as, -ld (default /opt/amiga/bin)
 #   LSATA_OUT    where lsata.device goes (default <build directory>/out)
 #   OPENPCI_DIR  source tree of openpci.library, for its headers (default ../openpci.library)
-#   LSATA_CPU    processor the driver is built for (default 68020: a PCI bus needs at least that, and the
-#                68000 runtime of some GCC builds lacks the multiply helper; the Makefile builds for 68000)
+#   LSATA_CPU    processor option the driver is built with (default -m68020-60: a PCI bus needs at least a
+#                68020, and this option keeps the compiler from the instructions a 68060 does not have -
+#                with -mcpu=68020 it uses the 64 bit multiply, which traps there before any 68060.library
+#                runs; the Makefile builds for 68000)
 #
 # Same compiler flags (apart from the processor), object order and linker script as the Makefile's "build/lsata.device" target. The
 # Makefile stays for the lide.device targets, the boot ROMs and the tools. No CMake toolchain file is needed;
@@ -18,7 +20,7 @@ project(lsata.device NONE)
 set(M68K_BIN "/opt/amiga/bin" CACHE PATH "Directory with the m68k-amigaos GCC")
 set(LSATA_OUT "${CMAKE_CURRENT_BINARY_DIR}/out" CACHE PATH "Directory for lsata.device")
 set(OPENPCI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../openpci.library" CACHE PATH "Source tree of openpci.library")
-set(LSATA_CPU "68020" CACHE STRING "Processor the driver is built for")
+set(LSATA_CPU "-m68020-60" CACHE STRING "Processor option the driver is built with")
 
 set(S "${CMAKE_CURRENT_SOURCE_DIR}")
 set(O "${CMAKE_CURRENT_BINARY_DIR}/obj")
@@ -49,7 +51,7 @@ execute_process(COMMAND git rev-parse --short HEAD WORKING_DIRECTORY "${S}"
                 OUTPUT_VARIABLE commit OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 string(TIMESTAMP build_date "%d.%m.%Y")
 
-set(LSATA_CFLAGS -mcpu=${LSATA_CPU} -Wall -Wno-multichar -Wno-pointer-sign -g -Os -fomit-frame-pointer -DCDBOOT=1
+set(LSATA_CFLAGS ${LSATA_CPU} -Wall -Wno-multichar -Wno-pointer-sign -g -Os -fomit-frame-pointer -DCDBOOT=1
     -DNO_RDBLAST=1 "-DGIT_REF=${branch}-${commit}" "-DBUILD_DATE=${build_date}"
     -DDEVICE_VERSION=${LSATA_VERSION} -DDEVICE_REVISION=${LSATA_REVISION}
     -DAHCI=1 "-I${OPENPCI_DIR}/gcc-include" "-I${OPENPCI_DIR}")

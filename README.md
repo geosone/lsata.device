@@ -7,8 +7,9 @@
 > (https://github.com/geosone/openpci.library), so no bridge address is known to the driver.
 >
 > Build: `cmake -S . -B build-cmake && cmake --build build-cmake` (needs m68k-amigaos-gcc and the
-> `openpci.library` sources beside this directory or in `-DOPENPCI_DIR=`; see `CMakeLists.txt`), or
-> `make build/lsata.device`. The Makefile is still the build for everything else in this tree.
+> `openpci.library` sources beside this directory or in `-DOPENPCI_DIR=`; see `CMakeLists.txt`). It builds
+> for 68020 and up. The Makefile is still the build for everything else in this tree; its `lsata.device`
+> target builds for 68000 and needs a GCC whose 68000 runtime has the multiply helpers.
 >
 > State: runs in an emulator only (FS-UAE with a model of the card): disk detection, read, write, boot from
 > a ROM. Polled, no interrupts. `openpci.library` has to be started before the driver.
