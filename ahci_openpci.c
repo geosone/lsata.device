@@ -3,44 +3,49 @@
  * Copyright (C) 2026 SpeedUP PPC 1200 project
  */
 /**
- * Bus glue: AHCI controller behind a Phase5 style PCI bridge (G-REX register layout), as the
- * SpeedUP PPC 1200 presents its PCIe devices in compatibility mode.
+ * Bus glue: AHCI controller on a PCI bus, found through openpci.library.
  *
- * Configuration space at 0xFFFC0000: one address bit of 13-17 selects the slot, bits 8-10 the function.
- * Bridge register at 0xFFFE0000: bit 1 set = memory window passed through without byte swap.
- * The BARs are left as the firmware assigned them. The controller reaches the card memory only.
+ * The library has scanned the bus and assigned the addresses; this file only asks it for a device of the AHCI
+ * class, switches memory access and bus mastering on and fills in the bus dependent part of the controller
+ * struct. No bridge or configuration space address is known here.
+ *
+ * openpci.library has to be there when the driver starts: in a ROM it must be started before this driver, from
+ * disk it is opened from LIBS:. It stays open as long as the driver lives.
+ *
+ * Two things the library cannot be asked for and that are decided here:
+ *  - whether the bus hands the registers over as little endian numbers: read from the controller's version
+ *    register, which is 0001xxxx by definition
+ *  - which memory the controller reaches for DMA: on a bridge of the Phase5 G-REX kind (SpeedUP PPC 1200 in
+ *    compatibility mode) only the memory of the card, 40000000-7FFFFFFF, at its own address; on other buses
+ *    the driver assumes all memory - not tried on any
  */
 #include <exec/types.h>
-#include <libraries/configvars.h>
 #include <proto/exec.h>
-#include <proto/expansion.h>
 #include <stdbool.h>
+
+#include <libraries/openpci.h>
+#include <proto/openpci.h>
 
 #include "debug.h"
 #include "ahci.h"
 
-#define P5_MANUF_ID      0x2140
-#define PCI_CONFIG_BASE  0xFFFC0000UL
-#define PCI_BRIDGE_REG   0xFFFE0000UL
-#define BRIDGE_PRESENT   (1UL<<25)
-#define BRIDGE_NOSWAP    (1UL<<1)
-#define BRIDGE_MBZ       0x7DFFFFDCUL  // Bits that read as zero on this bridge
-
-#define PCI_ID           0x00
-#define PCI_COMMAND      0x06
-#define PCI_CLASS        0x08
-#define PCI_HEADER       0x0D  // Registers are big endian numbers here: byte 2 of the longword at 0x0C
-#define PCI_BAR5         0x24
-#define PCI_CMD_MEMORY   (1<<1)
-#define PCI_CMD_MASTER   (1<<2)
+#define OPENPCI_VERSION  2
 #define PCI_CLASS_AHCI   0x010601UL
+#define PCI_CMD          0x04
+#define PCI_CMD_MEMORY   (1<<1)
+#define AHCI_VS          0x10      // Version register: major in the upper word, 0001 for every AHCI 1.x
+#define AHCI_BAR         5
 
 #define CARD_MEM_START   0x40000000UL
 #define CARD_MEM_END     0x80000000UL
 
-static bool sup1200_dma_ok(APTR addr, ULONG len) {
+static bool card_memory_only(APTR addr, ULONG len) {
     ULONG a = (ULONG)addr;
     return (a >= CARD_MEM_START && a < CARD_MEM_END && len <= (CARD_MEM_END - a));
+}
+
+static bool all_memory(APTR addr, ULONG len) {
+    return true;
 }
 
 /**
@@ -51,47 +56,47 @@ static bool sup1200_dma_ok(APTR addr, ULONG len) {
  * @returns true if a usable controller was found
  */
 bool ahci_bus_find(struct ExecBase *SysBase, struct Library *ExpansionBase, struct AHCIController *hba) {
-    // Nothing decodes these addresses on a machine without such a card, so only touch them if one is there
-    if (FindConfigDev(NULL,P5_MANUF_ID,-1) == NULL) {
-        Info("AHCI: no accelerator with a PCI bridge found\n");
+    struct Library *OpenPciBase = OpenLibrary("openpci.library",OPENPCI_VERSION);
+    struct pci_dev *dev = NULL;
+
+    if (OpenPciBase == NULL) {
+        Info("AHCI: no openpci.library\n");
         return false;
     }
 
-    ULONG bridge = *(volatile ULONG *)PCI_BRIDGE_REG;
-    if (!(bridge & BRIDGE_PRESENT) || (bridge & BRIDGE_MBZ)) {
-        Info("AHCI: no PCI bridge (%08lx)\n",bridge);
-        return false;
-    }
+    while ((dev = pci_find_class(PCI_CLASS_AHCI,dev)) != NULL) {
+        ULONG abar = dev->base_address[AHCI_BAR] & ~0xFUL;
+        ULONG slot = PCI_SLOT(dev->devfn), func = PCI_FUNC(dev->devfn);
+        (void)slot; (void)func;     // Only used by the messages, which a release build drops
 
-    for (UBYTE slot = 0; slot < 5; slot++) {
-        for (UBYTE func = 0; func < 8; func++) {
-            volatile UBYTE *cfg = (volatile UBYTE *)(PCI_CONFIG_BASE | (0x2000UL << slot) | ((ULONG)func << 8));
-
-            if (*(volatile ULONG *)(cfg + PCI_ID) == 0xFFFFFFFFUL) {
-                if (func == 0) break;
-                continue;
-            }
-
-            if ((*(volatile ULONG *)(cfg + PCI_CLASS) >> 8) == PCI_CLASS_AHCI) {
-                ULONG abar = *(volatile ULONG *)(cfg + PCI_BAR5) & ~0xFUL;
-
-                if (abar == 0 || abar == 0xFFFFFFF0UL) {
-                    Warn("AHCI: slot %ld function %ld has no address assigned\n",(ULONG)slot,(ULONG)func);
-                    continue;
-                }
-
-                *(volatile UWORD *)(cfg + PCI_COMMAND) |= (PCI_CMD_MEMORY | PCI_CMD_MASTER);
-
-                hba->regs   = (volatile UBYTE *)abar;
-                hba->le     = (bridge & BRIDGE_NOSWAP) != 0;
-                hba->dma_ok = sup1200_dma_ok;
-                Info("AHCI: controller in slot %ld function %ld at %08lx\n",(ULONG)slot,(ULONG)func,abar);
-                return true;
-            }
-
-            if (func == 0 && !(*(cfg + PCI_HEADER) & 0x80)) break; // Not a multi-function device
+        if (abar == 0 || abar == 0xFFFFFFF0UL) {
+            Warn("AHCI: slot %ld function %ld has no address assigned\n",slot,func);
+            continue;
         }
+
+        pci_write_config_word(PCI_CMD,pci_read_config_word(PCI_CMD,dev) | PCI_CMD_MEMORY,dev);
+        if (!pci_set_master(dev)) {
+            Warn("AHCI: slot %ld function %ld cannot be a bus master\n",slot,func);
+            continue;
+        }
+
+        ULONG vs = *(volatile ULONG *)(abar + AHCI_VS);
+        if ((vs >> 16) == 0x0001) {
+            hba->le = false;
+        } else if ((((vs & 0xFF) << 8) | ((vs >> 8) & 0xFF)) == 0x0001) {
+            hba->le = true;
+        } else {
+            Warn("AHCI: slot %ld function %ld: no AHCI version at %08lx (%08lx)\n",slot,func,abar,vs);
+            continue;
+        }
+
+        hba->regs   = (volatile UBYTE *)abar;
+        hba->dma_ok = (pci_bus() & (GrexA1200Bus | GrexA4000Bus)) ? card_memory_only : all_memory;
+        Info("AHCI: controller in slot %ld function %ld at %08lx\n",slot,func,abar);
+        return true;    // The library stays open: the device belongs to this driver now
     }
+
     Info("AHCI: no controller found\n");
+    CloseLibrary(OpenPciBase);
     return false;
 }

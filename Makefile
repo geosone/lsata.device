@@ -93,9 +93,11 @@ ASMOBJ+= $(OBJDIR)/bootblock.o
 endif
 
 ifdef AHCI
-SRCS := $(filter-out ata.c,$(SRCS)) ahci.c ahci_sup1200.c
+SRCS := $(filter-out ata.c,$(SRCS)) ahci.c ahci_openpci.c
 OBJ = $(addprefix $(OBJDIR)/,$(notdir $(SRCS:%c=%o)))
-CFLAGS+= -DAHCI=1
+# openpci.library's headers: its own tree, by default the neighbour directory
+OPENPCI ?= ../openpci.library
+CFLAGS+= -DAHCI=1 -I$(OPENPCI)/gcc-include -I$(OPENPCI)
 ASMOBJ+= $(OBJDIR)/bootblock.o
 endif
 
@@ -116,7 +118,7 @@ $(BUILDDIR)/AIDE-lide.device: $(SRCS)
 	@printf "${WHITE}#### Building $@ ####${NC}\n"
 	@${MAKE} TARGET=AIDE-lide.device SIMPLE_IDE=1 build
 
-$(BUILDDIR)/lsata.device: $(SRCS) ahci.c ahci_sup1200.c
+$(BUILDDIR)/lsata.device: $(SRCS) ahci.c ahci_openpci.c
 	@printf "${WHITE}#### Building $@ ####${NC}\n"
 	@${MAKE} TARGET=lsata.device AHCI=1 build
 

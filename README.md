@@ -1,5 +1,19 @@
 # lide.device - An open source IDE device driver for the Amiga
 
+> **Branch `lsata` of this fork: `lsata.device`** - a SATA (AHCI) driver built in the same tree, beside
+> `lide.device`, by the SpeedUP PPC 1200 project (an A1200 accelerator with a SATA controller behind a PCI bridge).
+> It shares the device frame, SCSI emulation, ATAPI and mounter code with `lide.device`; `ahci.c` is the AHCI
+> part and `ahci_openpci.c` finds the controller through `openpci.library`
+> (https://github.com/geosone/openpci.library), so no bridge address is known to the driver.
+>
+> Build: `cmake -S . -B build-cmake && cmake --build build-cmake` (needs m68k-amigaos-gcc and the
+> `openpci.library` sources beside this directory or in `-DOPENPCI_DIR=`; see `CMakeLists.txt`), or
+> `make build/lsata.device`. The Makefile is still the build for everything else in this tree.
+>
+> State: runs in an emulator only (FS-UAE with a model of the card): disk detection, read, write, boot from
+> a ROM. Polled, no interrupts. `openpci.library` has to be started before the driver.
+> Licence GPL-2.0-only like `lide.device`. The rest of this file is the upstream description.
+
 ## Table of Contents
 * [Features](#features)
 * [Supported hardware](#supported-hardware)
